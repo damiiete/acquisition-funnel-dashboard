@@ -6,7 +6,7 @@ sign-up and identity verification (KYC) to a first transfer, by channel, platfor
 **All data is synthetic.** The app, its channels and every figure are simulated by a seeded script. The analysis
 design follows funnel work I have done on a real remittance product, but no real company data is used.
 
-**Live dashboard:** `https://<your-github-username>.github.io/acquisition-funnel-dashboard/`
+**Live dashboard:** https://damiiete.github.io/acquisition-funnel-dashboard/
 
 ## What it shows
 
