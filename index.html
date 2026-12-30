@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acquisition funnel: installs to first transfer</title>
+<meta name="description" content="Illustrative acquisition-funnel dashboard for a fictional remittance app, built on synthetic data.">
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #257de0;
+    --muted-mark: #c9c9c9;
+    --wash: rgba(37, 125, 224, 0.10);
+    --immature: #f1f1f1;
+    --seq-1: #b6d5f8; --seq-2: #84b9f3; --seq-3: #519ced; --seq-4: #2370cd; --seq-5: #0f4a96;
+    --seq-ink-dark: #0b0b0b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
+      --series-1: #338ced; --muted-mark: #4a4a4a; --wash: rgba(51, 140, 237, 0.14); --immature: #232323;
+      --seq-1: #0f4a96; --seq-2: #1b64be; --seq-3: #257de0; --seq-4: #519ced; --seq-5: #9dc8f7;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10);
+    --series-1: #338ced; --muted-mark: #4a4a4a; --wash: rgba(51, 140, 237, 0.14); --immature: #232323;
+    --seq-1: #0f4a96; --seq-2: #1b64be; --seq-3: #257de0; --seq-4: #519ced; --seq-5: #9dc8f7;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body.viz-root {
+    background: var(--page); color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .sub { color: var(--text-secondary); margin: 0; max-width: 760px; }
+  .badge { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px;
+           font-size: 12px; color: var(--text-secondary); margin-right: 6px; }
+  button, select {
+    font: inherit; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  button:hover, select:hover { background: var(--wash); }
+  :focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 0 0 18px; }
+  .filters label { display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .card-sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
+  .table-toggle { font-size: 12px; padding: 3px 9px; }
+  .grid { display: grid; gap: 16px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } header { flex-direction: column; } }
+
+  .hero { display: grid; grid-template-columns: minmax(220px, 1.1fr) 3fr; gap: 24px; align-items: center; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+  .hero-value { font-size: 52px; font-weight: 600; line-height: 1; }
+  .hero-label { color: var(--text-secondary); margin-top: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .tile { border-left: 1px solid var(--grid); padding-left: 14px; }
+  .tile-label { color: var(--text-secondary); font-size: 12px; }
+  .tile-value { font-size: 22px; font-weight: 600; }
+
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart text { fill: var(--text-secondary); font-size: 12px; }
+  .chart .ink { fill: var(--text-primary); }
+  .chart .strong { fill: var(--text-primary); font-weight: 600; }
+  .mark { transition: opacity .12s; }
+  .hit { fill: transparent; cursor: default; }
+  .empty { color: var(--text-secondary); padding: 28px 0; text-align: center; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  .table-wrap { max-height: 420px; overflow: auto; }
+
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary);
+         border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+         box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; min-width: 150px; }
+  #tip .tv { font-weight: 600; font-size: 14px; }
+  #tip .tl { color: var(--text-secondary); }
+  #tip .row { display: flex; justify-content: space-between; gap: 14px; }
+
+  .method { columns: 2 320px; column-gap: 32px; color: var(--text-primary); }
+  .method p { margin: 0 0 10px; break-inside: avoid; }
+  .method b { font-weight: 600; }
+  footer { color: var(--text-secondary); font-size: 12px; margin-top: 22px; }
+  a { color: var(--series-1); }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <p style="margin:0 0 6px"><span class="badge">Synthetic data</span><span class="badge">Fictional app</span></p>
+      <h1>Acquisition funnel: installs to first transfer</h1>
+      <p class="sub">An illustrative rebuild of a funnel analysis for a UK-to-Nigeria remittance app: how new installs move through
+        sign-up and identity verification (KYC) to a first transfer, by channel, platform and install cohort.
+        Every number here is simulated; no real company data is used.</p>
+    </div>
+    <button id="theme" type="button" aria-label="Switch between light and dark mode">Dark mode</button>
+  </header>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Install period
+      <select id="f-period">
+        <option value="all">All 25 weeks</option>
+        <option value="84">Last 12 weeks</option>
+        <option value="42">Last 6 weeks</option>
+      </select>
+    </label>
+    <label>Conversion window
+      <select id="f-window">
+        <option value="7">7 days from install</option>
+        <option value="14" selected>14 days from install</option>
+        <option value="30">30 days from install</option>
+      </select>
+    </label>
+    <label>Channel <select id="f-channel"></select></label>
+    <label>Platform <select id="f-platform"></select></label>
+  </div>
+
+  <div class="grid">
+    <section class="card hero" aria-label="Headline figures">
+      <div>
+        <div class="hero-value" id="hero-value">–</div>
+        <div class="hero-label" id="hero-label"></div>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section class="card" id="card-funnel">
+      <div class="card-head"><h2>Where installs drop out</h2><button class="table-toggle" type="button">Show table</button></div>
+      <p class="card-sub" id="funnel-sub"></p>
+      <div class="chart" id="funnel"></div>
+      <div class="table-wrap" hidden></div>
+    </section>
+
+    <div class="grid two">
+      <section class="card" id="card-channel">
+        <div class="card-head"><h2>Install to first transfer, by channel</h2><button class="table-toggle" type="button">Show table</button></div>
+        <p class="card-sub" id="channel-sub"></p>
+        <div class="chart" id="channel"></div>
+        <div class="table-wrap" hidden></div>
+      </section>
+      <section class="card" id="card-hist">
+        <div class="card-head"><h2>Days from install to first transfer</h2><button class="table-toggle" type="button">Show table</button></div>
+        <p class="card-sub" id="hist-sub"></p>
+        <div class="chart" id="hist"></div>
+        <div class="table-wrap" hidden></div>
+      </section>
+    </div>
+
+    <section class="card" id="card-cohort">
+      <div class="card-head"><h2>Cohort maturity: share of each install week with a first transfer by day N</h2><button class="table-toggle" type="button">Show table</button></div>
+      <p class="card-sub">Cells stay blank until every install in that week is at least N days old, so a young cohort is never read as a weak one.</p>
+      <div class="chart" id="cohort"></div>
+      <div class="legend" id="cohort-legend"></div>
+      <div class="table-wrap" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-bottom:10px">How the numbers are built</h2>
+      <div class="method">
+        <p><b>One user, one first event per stage.</b> Each user is keyed on a single stable identifier, and only the first
+          occurrence of each stage counts, so re-submitted sign-up or KYC forms and repeat transfers never inflate a stage.</p>
+        <p><b>Stages count in order.</b> A stage only counts if every earlier stage happened before it: a transfer with no
+          verified KYC before it gets no funnel credit.</p>
+        <p><b>Cohorts are anchored on install date.</b> Every conversion is attributed to the week the user installed, not the
+          week the later event happened. Cohorting on event date makes the metric track how fast users move rather than how
+          good the acquisition was.</p>
+        <p><b>Only mature cohorts are counted.</b> Conversion within N days uses only installs at least N days old at the
+          snapshot (28 Dec 2026). Younger installs are left out rather than averaged in, because their later conversions
+          haven't happened yet.</p>
+        <p><b>The SQL is in the repo.</b> <a href="sql/funnel.sql">sql/funnel.sql</a> builds the same funnel and cohort grid in
+          BigQuery from the raw event log (<a href="data/events.csv">data/events.csv</a>), including the deduplication and
+          stage-order checks. <a href="generate_data.py">generate_data.py</a> produces the synthetic data.</p>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    Built by Chimmene Gaius-Assor as a portfolio piece. The app, its channels and all figures are fictional and simulated
+    (seeded, reproducible); the analysis design mirrors real funnel work.
+  </footer>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="data/funnel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
